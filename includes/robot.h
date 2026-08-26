@@ -1,0 +1,38 @@
+#ifndef ROBOT_H
+#define ROBOT_H
+
+#include "raylib.h"
+
+typedef enum {
+  ROBOT_ACTION_IDLE,
+  ROBOT_ACTION_GRAB,
+  ROBOT_ACTION_RELEASE,
+  ROBOT_ACTION_RECHARGE
+} RobotAction;
+
+typedef struct {
+  Vector2 position;
+
+  Vector2 size;
+  Color color;
+
+  float velocity;
+  float speed;
+  float rotation;
+  float angle;
+  RobotAction action;
+
+  float energy;
+  float maxEnergy;
+
+  int carriedTrashIndex;
+} Robot;
+
+Robot InitRobot(void);
+void UpdateRobot(Robot *robot, float deltaTime);
+void DrawRobot(const Robot *robot);
+void HandleRobotInput(Robot *robot);
+void KeepRobotInsideScreen(Robot *robot, int screenWidth, int screenHeight);
+void UpdateRobotEnergy(Robot *robot, float deltaTime);
+
+#endif

@@ -1,7 +1,7 @@
-#include "scene.h"
+#include "../includes/scene.h"
+#include "../includes/utils.h"
 
 #include "raymath.h"
-#include "utils.h"
 
 #define DISPOSAL_X 20.0f
 #define DISPOSAL_Y 350.0f

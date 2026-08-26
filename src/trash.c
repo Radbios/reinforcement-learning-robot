@@ -1,7 +1,7 @@
-#include "trash.h"
+#include "../includes/trash.h"
+#include "../includes/scene.h"
 
 #include "raymath.h"
-#include "scene.h"
 
 void InitTrash(Trash trash[TRASH_COUNT]) {
   Vector2 positions[TRASH_COUNT] = {{150.0f, 100.0f},

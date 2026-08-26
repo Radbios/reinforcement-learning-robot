@@ -1,8 +1,8 @@
-#include "robot.h"
+#include "../includes/robot.h"
+#include "../includes/scene.h"
+#include "../includes/trash.h"
 
 #include "raymath.h"
-#include "scene.h"
-#include "trash.h"
 
 #define MOVEMENT_ENERGY_COST 2.0f
 #define IDLE_ENERGY_COST 0.2f

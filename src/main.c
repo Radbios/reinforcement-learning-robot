@@ -1,7 +1,8 @@
+#include "../includes/robot.h"
+#include "../includes/scene.h"
+#include "../includes/trash.h"
+
 #include "raylib.h"
-#include "robot.h"
-#include "scene.h"
-#include "trash.h"
 
 int main(void) {
   InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Robot");

@@ -4,6 +4,8 @@
 
 #include "raymath.h"
 
+#include "stdio.h"
+
 #define MOVEMENT_ENERGY_COST 2.0f
 #define IDLE_ENERGY_COST 0.2f
 #define GRAB_ENERGY_COST 5.0f
@@ -73,8 +75,8 @@ void DrawRobot(const Robot *robot) {
 
   if (robot->carriedTrashIndex != -1) {
     float rearOffset = robot->size.x * 0.30f;
-    Vector2 trashPosition = Vector2Subtract(
-        robot->position, Vector2Scale(direction, rearOffset));
+    Vector2 trashPosition =
+        Vector2Subtract(robot->position, Vector2Scale(direction, rearOffset));
 
     DrawOneTrash(trashPosition);
   }

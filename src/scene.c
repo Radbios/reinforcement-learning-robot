@@ -3,16 +3,6 @@
 
 #include "raymath.h"
 
-#define DISPOSAL_X 20.0f
-#define DISPOSAL_Y 350.0f
-#define DISPOSAL_WIDTH 80.0f
-#define DISPOSAL_HEIGHT 80.0f
-
-#define RECHARGE_X 680.0f
-#define RECHARGE_Y 350.0f
-#define RECHARGE_WIDTH 100.0f
-#define RECHARGE_HEIGHT 80.0f
-
 static void DrawActionButton(Rectangle bounds, const char *text, bool active) {
   Color background = active ? GREEN : LIGHTGRAY;
   Color textColor = active ? WHITE : DARKGRAY;

@@ -6,7 +6,11 @@
 #include "trash.h"
 #include <raylib.h>
 
+#define MAX_STATES 10000
+#define MAX_ACTIONS ROBOT_ACTION_COUNT
+
 typedef struct {
+  float qTable[MAX_STATES][MAX_ACTIONS];
 
 } Agent;
 

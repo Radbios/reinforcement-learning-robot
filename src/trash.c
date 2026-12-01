@@ -3,6 +3,8 @@
 
 #include "raymath.h"
 
+#include <stdio.h>
+
 void InitTrash(Trash trash[TRASH_COUNT]) {
   Vector2 positions[TRASH_COUNT] = {{150.0f, 100.0f},
                                     {350.0f, 200.0f},
@@ -80,6 +82,8 @@ static void ReleaseTrash(Robot *robot, Trash trash[TRASH_COUNT]) {
 }
 
 void UpdateRobotTrashInteraction(Robot *robot, Trash trash[TRASH_COUNT]) {
+    printf("Action: %d | GRAB: %d\n",
+           robot->action, ROBOT_ACTION_GRAB);
   CarryTrash(robot, trash);
 
   switch (robot->action) {

@@ -56,10 +56,10 @@ void DrawRobotActions(const Robot *robot) {
   Rectangle release = {centerX, actionsY, buttonSize, buttonSize};
   Rectangle recharge = {centerX + spacing, actionsY, buttonSize, buttonSize};
 
-  DrawActionButton(up, "UP", robot->velocity > 0.0f);
-  DrawActionButton(down, "DOWN", robot->velocity < 0.0f);
-  DrawActionButton(left, "LEFT", robot->rotation < 0.0f);
-  DrawActionButton(right, "RIGHT", robot->rotation > 0.0f);
+  DrawActionButton(up, "UP", robot->action == ROBOT_ACTION_FORWARD);
+  DrawActionButton(down, "DOWN", robot->action == ROBOT_ACTION_BACKWARD);
+  DrawActionButton(left, "LEFT", robot->action == ROBOT_ACTION_ROTATE_LEFT);
+  DrawActionButton(right, "RIGHT", robot->action == ROBOT_ACTION_ROTATE_RIGHT);
   DrawActionButton(grab, "GET", robot->action == ROBOT_ACTION_GRAB);
   DrawActionButton(release, "DROP", robot->action == ROBOT_ACTION_RELEASE);
   DrawActionButton(recharge, "CHG", robot->action == ROBOT_ACTION_RECHARGE);

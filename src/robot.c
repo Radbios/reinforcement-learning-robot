@@ -28,12 +28,24 @@ Robot InitRobot(void) {
 }
 
 void UpdateRobot(Robot *robot, float deltaTime) {
+  robot->velocity = 0.0f;
+  robot->rotation = 0.0f;
+
   if (robot->action == ROBOT_ACTION_RECHARGE &&
       IsRobotInsideRechargeArea(robot)) {
     robot->velocity = 0.0f;
   }
 
   if (robot->energy > 0.0f) {
+    if (robot->action == ROBOT_ACTION_ROTATE_RIGHT)
+      robot->rotation += 1.0f;
+    if (robot->action == ROBOT_ACTION_ROTATE_LEFT)
+      robot->rotation -= 1.0f;
+    if (robot->action == ROBOT_ACTION_FORWARD)
+      robot->velocity += 1.0f;
+    if (robot->action == ROBOT_ACTION_BACKWARD)
+      robot->velocity -= 1.0f;
+
     robot->angle += robot->rotation * ROTATION_SPEED * deltaTime;
     robot->angle = fmodf(robot->angle + 360.0f, 360.0f);
 
@@ -81,18 +93,16 @@ void DrawRobot(const Robot *robot) {
 }
 
 void HandleRobotInput(Robot *robot) {
-  robot->velocity = 0.0f;
-  robot->rotation = 0.0f;
   robot->action = ROBOT_ACTION_IDLE;
 
   if (IsKeyDown(KEY_RIGHT))
-    robot->rotation += 1.0f;
+    robot->action = ROBOT_ACTION_ROTATE_RIGHT;
   if (IsKeyDown(KEY_LEFT))
-    robot->rotation -= 1.0f;
+    robot->action = ROBOT_ACTION_ROTATE_LEFT;
   if (IsKeyDown(KEY_UP))
-    robot->velocity += 1.0f;
+    robot->action = ROBOT_ACTION_FORWARD;
   if (IsKeyDown(KEY_DOWN))
-    robot->velocity -= 1.0f;
+    robot->action = ROBOT_ACTION_BACKWARD;
 
   if (IsKeyDown(KEY_R))
     robot->action = ROBOT_ACTION_RECHARGE;

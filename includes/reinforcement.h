@@ -15,7 +15,7 @@ typedef struct {
 } Agent;
 
 typedef struct {
-  Robot *robot;
+  Robot robot;
 
   Trash trashs[TRASH_COUNT];
 
@@ -42,6 +42,9 @@ typedef struct {
   RobotObservation robot;
   TrashObservation trashs[TRASH_COUNT];
 } State;
+
+Agent InitAgent();
+Environment InitEnv();
 
 void TrainAgent(Agent *agent, Environment *env);
 

@@ -4,8 +4,6 @@
 
 #include "raymath.h"
 
-#include "stdio.h"
-
 #define MOVEMENT_ENERGY_COST 2.0f
 #define IDLE_ENERGY_COST 0.2f
 #define GRAB_ENERGY_COST 5.0f

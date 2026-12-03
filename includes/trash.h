@@ -22,6 +22,6 @@ void UpdateRobotTrashInteraction(Robot *robot, Trash trash[TRASH_COUNT]);
 void ReleaseTrash(Robot *robot, Trash trash[TRASH_COUNT]);
 void CarryTrash(const Robot *robot, Trash trash[TRASH_COUNT]);
 void GrabTrash(Robot *robot, Trash trash[TRASH_COUNT]);
-int IsRobotInsideTrash(Robot *robot, Trash trash[TRASH_COUNT]);
+int IsRobotInsideTrash(const Robot *robot, const Trash trash[TRASH_COUNT]);
 
 #endif

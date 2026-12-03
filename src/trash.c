@@ -27,9 +27,9 @@ void DrawTrash(const Trash trash[TRASH_COUNT]) {
 
     DrawOneTrash(trash[i].position);
   }
-}
-
-int IsRobotInsideTrash(Robot *robot, Trash trash[TRASH_COUNT]) {
+}  
+                          
+int IsRobotInsideTrash(const Robot *robot, const Trash trash[TRASH_COUNT]) {
   float robotRadius = fminf(robot->size.x, robot->size.y) / 2.0f;
   for (int i = 0; i < TRASH_COUNT; i++) {
     if (trash[i].state != TRASH_ACTIVE)

@@ -4,22 +4,15 @@
 
 #include "raymath.h"
 
-#define MOVEMENT_ENERGY_COST 2.0f
-#define IDLE_ENERGY_COST 0.2f
-#define GRAB_ENERGY_COST 5.0f
-#define RELEASE_ENERGY_COST 3.0f
-#define RECHARGE_RATE 20.0f
-#define ROTATION_SPEED 180.0f
-
 Robot InitRobot(void) {
-  Robot robot = {.position = {700.0f, 300.0f},
+  Robot robot = {.position = STARTING_POINT,
                  .velocity = 0.0f,
                  .size = {40.0f, 40.0f},
                  .color = BLACK,
                  .speed = 200.0f,
                  .rotation = 0.0f,
                  .angle = 0.0f,
-                 .energy = 50.0f,
+                 .energy = 100.0f,
                  .maxEnergy = 100.0f,
                  .carriedTrashIndex = -1,
                  .action = ROBOT_ACTION_IDLE};
@@ -39,11 +32,11 @@ void UpdateRobot(Robot *robot, float deltaTime) {
   if (robot->energy > 0.0f) {
     if (robot->action == ROBOT_ACTION_ROTATE_RIGHT)
       robot->rotation += 1.0f;
-    if (robot->action == ROBOT_ACTION_ROTATE_LEFT)
+    else if (robot->action == ROBOT_ACTION_ROTATE_LEFT)
       robot->rotation -= 1.0f;
-    if (robot->action == ROBOT_ACTION_FORWARD)
+    else if (robot->action == ROBOT_ACTION_FORWARD)
       robot->velocity += 1.0f;
-    if (robot->action == ROBOT_ACTION_BACKWARD)
+    else if (robot->action == ROBOT_ACTION_BACKWARD)
       robot->velocity -= 1.0f;
 
     robot->angle += robot->rotation * ROTATION_SPEED * deltaTime;
@@ -97,14 +90,13 @@ void HandleRobotInput(Robot *robot) {
 
   if (IsKeyDown(KEY_RIGHT))
     robot->action = ROBOT_ACTION_ROTATE_RIGHT;
-  if (IsKeyDown(KEY_LEFT))
+  else if (IsKeyDown(KEY_LEFT))
     robot->action = ROBOT_ACTION_ROTATE_LEFT;
-  if (IsKeyDown(KEY_UP))
+  else if (IsKeyDown(KEY_UP))
     robot->action = ROBOT_ACTION_FORWARD;
-  if (IsKeyDown(KEY_DOWN))
+  else if (IsKeyDown(KEY_DOWN))
     robot->action = ROBOT_ACTION_BACKWARD;
-
-  if (IsKeyDown(KEY_R))
+  else if (IsKeyDown(KEY_R))
     robot->action = ROBOT_ACTION_RECHARGE;
   else if (IsKeyPressed(KEY_SPACE))
     robot->action = ROBOT_ACTION_GRAB;

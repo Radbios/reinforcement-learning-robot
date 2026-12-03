@@ -3,6 +3,15 @@
 
 #include "raylib.h"
 
+#define STARTING_POINT {200, 200}
+
+#define MOVEMENT_ENERGY_COST 2.0f
+#define IDLE_ENERGY_COST 0.2f
+#define GRAB_ENERGY_COST 5.0f
+#define RELEASE_ENERGY_COST 3.0f
+#define RECHARGE_RATE 20.0f
+#define ROTATION_SPEED 180.0f
+
 typedef enum {
   ROBOT_ACTION_IDLE,
   ROBOT_ACTION_FORWARD,

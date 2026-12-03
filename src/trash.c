@@ -3,8 +3,6 @@
 
 #include "raymath.h"
 
-#include <stdio.h>
-
 void InitTrash(Trash trash[TRASH_COUNT]) {
   Vector2 positions[TRASH_COUNT] = {{150.0f, 100.0f},
                                     {350.0f, 200.0f},
@@ -13,8 +11,7 @@ void InitTrash(Trash trash[TRASH_COUNT]) {
                                     {550.0f, 350.0f}};
 
   for (int i = 0; i < TRASH_COUNT; i++) {
-    trash[i] =
-        (Trash){.position = positions[i], .state = TRASH_ACTIVE};
+    trash[i] = (Trash){.position = positions[i], .state = TRASH_ACTIVE};
   }
 }
 
@@ -32,12 +29,8 @@ void DrawTrash(const Trash trash[TRASH_COUNT]) {
   }
 }
 
-static void GrabTrash(Robot *robot, Trash trash[TRASH_COUNT]) {
-  if (robot->carriedTrashIndex != -1)
-    return;
-
+int IsRobotInsideTrash(Robot *robot, Trash trash[TRASH_COUNT]) {
   float robotRadius = fminf(robot->size.x, robot->size.y) / 2.0f;
-
   for (int i = 0; i < TRASH_COUNT; i++) {
     if (trash[i].state != TRASH_ACTIVE)
       continue;
@@ -45,15 +38,25 @@ static void GrabTrash(Robot *robot, Trash trash[TRASH_COUNT]) {
     bool collided = CheckCollisionCircles(robot->position, robotRadius,
                                           trash[i].position, TRASH_RADIUS);
 
-    if (collided) {
-      trash[i].state = TRASH_CARRIED;
-      robot->carriedTrashIndex = i;
-      break;
-    }
+    if (collided)
+      return i;
+  }
+
+  return -1;
+}
+
+void GrabTrash(Robot *robot, Trash trash[TRASH_COUNT]) {
+  if (robot->carriedTrashIndex != -1)
+    return;
+
+  int idx = IsRobotInsideTrash(robot, trash);
+  if (idx != -1) {
+    trash[idx].state = TRASH_CARRIED;
+    robot->carriedTrashIndex = idx;
   }
 }
 
-static void CarryTrash(const Robot *robot, Trash trash[TRASH_COUNT]) {
+void CarryTrash(const Robot *robot, Trash trash[TRASH_COUNT]) {
   if (robot->carriedTrashIndex == -1)
     return;
 
@@ -65,25 +68,23 @@ static void CarryTrash(const Robot *robot, Trash trash[TRASH_COUNT]) {
       Vector2Subtract(robot->position, Vector2Scale(direction, rearOffset));
 }
 
-static void ReleaseTrash(Robot *robot, Trash trash[TRASH_COUNT]) {
+void ReleaseTrash(Robot *robot, Trash trash[TRASH_COUNT]) {
   if (robot->carriedTrashIndex == -1)
     return;
 
-  int index = robot->carriedTrashIndex;
+  int idx = robot->carriedTrashIndex;
 
   if (IsRobotInsideDisposal(robot)) {
-    trash[index].state = TRASH_DISPOSED;
+    trash[idx].state = TRASH_DISPOSED;
   } else {
-    trash[index].position = robot->position;
-    trash[index].state = TRASH_ACTIVE;
+    trash[idx].position = robot->position;
+    trash[idx].state = TRASH_ACTIVE;
   }
 
   robot->carriedTrashIndex = -1;
 }
 
 void UpdateRobotTrashInteraction(Robot *robot, Trash trash[TRASH_COUNT]) {
-    printf("Action: %d | GRAB: %d\n",
-           robot->action, ROBOT_ACTION_GRAB);
   CarryTrash(robot, trash);
 
   switch (robot->action) {

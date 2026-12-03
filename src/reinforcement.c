@@ -1,9 +1,11 @@
 #include "../includes/reinforcement.h"
 #include "../includes/robot.h"
 #include "../includes/trash.h"
+#include <math.h>
+#include <stdlib.h>
 
 Agent InitAgent() {
-  Agent agent = {0};
+  Agent agent = {.qTable = {{0}}, .explorationRate = 0.95, .learningRate = 0.1, .discountFactor = 0.9};
 
   return agent;
 }
@@ -12,14 +14,150 @@ Environment InitEnv(void) {
   Environment env = {0};
 
   env.robot = InitRobot();
-  InitTrash(env.trashs);
+  InitTrash(env.trash);
 
   return env;
 }
 
+RobotAction ChooseAction(const Agent agent, const int stateIndex) {
+
+  float random = (float)rand() / (float)RAND_MAX;
+
+  // EXPLORATION
+  if (random < agent.explorationRate) {
+    return rand() % MAX_ACTIONS;
+  }
+  // EXPLOTATION
+  int bestAction = 0;
+
+  for (int i = 1; i < MAX_ACTIONS; i++) {
+    if (agent.qTable[stateIndex][i] > agent.qTable[stateIndex][bestAction]) {
+      bestAction = i;
+    }
+  }
+
+  return bestAction;
+}
+
+State GetState(const Environment env) {
+
+  Robot robot = {
+      .angle = env.robot.angle,
+      .position = env.robot.position,
+      .energy = env.robot.energy,
+      .carriedTrashIndex = env.robot.carriedTrashIndex,
+  };
+
+  State state = {
+      .robot = robot,
+  };
+
+  for (int i = 0; i < TRASH_COUNT; i++) {
+    state.trash[i].position = GetRelativePosition(
+        env.robot.position, env.robot.angle, env.trash[i].position);
+
+    state.trash[i].state = env.trash[i].state;
+  }
+
+  return state;
+}
+
 void TrainAgent(Agent *agent, Environment *env) {
   float deltaTime = GetFrameTime();
-  HandleRobotInput(&env->robot);
+  // HandleRobotInput(&env->robot);
+
+  State currentState = GetState(*env);
+
+  int stateIndex = CalculateStateIndex(currentState);
+
+  RobotAction action = ChooseAction(*agent, stateIndex);
+
+  env->robot.action = action;
+
   UpdateRobot(&env->robot, deltaTime);
-  UpdateRobotTrashInteraction(&env->robot, env->trashs);
+  UpdateRobotTrashInteraction(&env->robot, env->trash);
+
+  State nextState = GetState(*env);
+
+  float reward = CalculateReward(currentState, nextState, action);
+
+  UpdateQTable(agent, currentState, env->robot.action, reward, nextState);
+}
+
+void UpdateQTable(Agent *agent, const State currentState,
+                  const RobotAction action, const float reward,
+                  const State nextState) {
+  int currentStateID = CalculateStateIndex(currentState);
+  int nextStateID = CalculateStateIndex(nextState);
+
+  float currentQ = agent->qTable[currentStateID][action];
+
+  float maxNextQ = agent->qTable[nextStateID][0];
+
+  for (int i = 1; i < MAX_ACTIONS; i++) {
+    if (agent->qTable[nextStateID][i] > maxNextQ) {
+      maxNextQ = agent->qTable[nextStateID][i];
+    }
+  }
+
+  agent->qTable[currentStateID][action] =
+      currentQ + agent->learningRate *
+                     (reward + agent->discountFactor * maxNextQ - currentQ);
+}
+
+Vector2 GetRelativePosition(Vector2 robotPosition, float robotAngle,
+                            Vector2 trashPosition) {
+  float dx = trashPosition.x - robotPosition.x;
+  float dy = trashPosition.y - robotPosition.y;
+
+  float angle = robotAngle * DEG2RAD;
+
+  Vector2 relativePosition = {
+      .x = dx * cosf(angle) + dy * sinf(angle),
+      .y = -dx * sinf(angle) + dy * cosf(angle),
+  };
+
+  return relativePosition;
+}
+
+float CalculateReward(const State currentState, const State nextState,
+                      const RobotAction action) {
+  float reward = 0.0f;
+
+  if (action == ROBOT_ACTION_GRAB) {
+    if (currentState.robot.carriedTrashIndex != -1)
+      reward += PENALTY_ALREADY_CARRYING_TRASH;
+    if (currentState.robot.carriedTrashIndex == -1 &&
+        IsRobotInsideTrash(&currentState.robot, currentState.trash))
+      reward += REWARD_GRAB;
+    if (currentState.robot.carriedTrashIndex == -1 &&
+        !IsRobotInsideTrash(&currentState.robot, currentState.trash))
+      reward += PENALTY_EMPTY_GRAB;
+  }
+
+  return reward;
+}
+
+int CalculateStateIndex(const State state) {
+  int chunkPositionX = floorf(state.robot.position.x / CHUNK_WIDTH);
+  int chunkPositionY = floorf(state.robot.position.y / CHUNK_HEIGHT);
+
+  int energyLevel = floorf(state.robot.energy / (100 / MAX_ENERGY_LEVEL));
+  if (energyLevel >= MAX_ENERGY_LEVEL)
+    energyLevel -= 1;
+
+  int direction = floorf(state.robot.angle / (360 / MAX_ROBOT_DIRECTIONS));
+  if (direction >= MAX_ROBOT_DIRECTIONS)
+    direction = 0;
+
+  int carrying = (state.robot.carriedTrashIndex != -1) ? 1 : 0;
+
+  int stateIndex = chunkPositionX;
+
+  stateIndex = stateIndex * SCREEN_HEIGHT_CHUNKS + chunkPositionY;
+  stateIndex = stateIndex * MAX_ROBOT_DIRECTIONS + direction;
+  stateIndex = stateIndex * MAX_ENERGY_LEVEL + energyLevel;
+  stateIndex = stateIndex * MAX_CARRYING_STATES + carrying;
+
+  return stateIndex;
 }

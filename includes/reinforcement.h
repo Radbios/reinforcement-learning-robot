@@ -6,47 +6,67 @@
 #include "trash.h"
 #include <raylib.h>
 
-#define MAX_STATES 10000
+#define SCREEN_WIDTH_CHUNKS 40
+#define SCREEN_HEIGHT_CHUNKS 20
+
+#define CHUNK_WIDTH (SCREEN_WIDTH / SCREEN_WIDTH_CHUNKS)
+#define CHUNK_HEIGHT (SCREEN_HEIGHT / SCREEN_HEIGHT_CHUNKS)
+
+#define MAX_ENERGY_LEVEL 4    // 25% - 50% - 75% - 100%
+#define MAX_CARRYING_STATES 2 // true or false
+#define MAX_ROBOT_DIRECTIONS                                                   \
+  8 // 360 / 45
+    //
+#define REWARD_GRAB 20.0f
+#define REWARD_DISPOSE 50.0f
+#define REWARD_RECHARGE 10.0f
+
+#define PENALTY_ALREADY_CARRYING_TRASH -10.0f
+#define PENALTY_EMPTY_GRAB -10.0f
+#define PENALTY_EMPTY_DISPOSE -10.0f
+#define PENALTY_NO_ENERGY -50.0f
+#define PENALTY_INVALID_ACTION -5.0f
+
+#define MAX_STATES                                                             \
+  (SCREEN_WIDTH_CHUNKS * SCREEN_HEIGHT_CHUNKS * MAX_ROBOT_DIRECTIONS *         \
+   MAX_ENERGY_LEVEL * MAX_CARRYING_STATES)
+
 #define MAX_ACTIONS ROBOT_ACTION_COUNT
 
 typedef struct {
   float qTable[MAX_STATES][MAX_ACTIONS];
 
+  float explorationRate;
+  float learningRate;
+  float discountFactor;
 } Agent;
 
 typedef struct {
   Robot robot;
 
-  Trash trashs[TRASH_COUNT];
+  Trash trash[TRASH_COUNT];
 
   Rectangle rechargeStation;
   Rectangle disposalStation;
-
-  Vector2 startingPoint;
 } Environment;
 
 typedef struct {
-  Vector2 relativePosition;
-  TrashState state;
-} TrashObservation;
-
-typedef struct {
-  Vector2 position;
-  float angle;
-
-  float energy;
-  int carriedTrashIndex;
-} RobotObservation;
-
-typedef struct {
-  RobotObservation robot;
-  TrashObservation trashs[TRASH_COUNT];
+  Robot robot;
+  Trash trash[TRASH_COUNT];
 } State;
 
 Agent InitAgent();
 Environment InitEnv();
+State GetState(const Environment env);
+int CalculateStateIndex(const State state);
 
+RobotAction ChooseAction(const Agent agent, const int stateIndex);
+float CalculateReward(const State currentState, const State nextState,
+                      const RobotAction action);
 void TrainAgent(Agent *agent, Environment *env);
+void UpdateQTable(Agent *agent, const State currentState,
+                  const RobotAction action, const float reward,
+                  const State nextState);
 
 Vector2 GetRelativePosition(Vector2 robotPosition, float robotAngle,
                             Vector2 trashPosition);

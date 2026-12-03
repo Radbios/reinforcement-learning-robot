@@ -19,7 +19,7 @@ int main(void) {
     ClearBackground(GRAY);
     DrawRechargeArea();
     DrawTrashDisposalPoint();
-    DrawTrash(env.trashs);
+    DrawTrash(env.trash);
     DrawRobot(&env.robot);
     DrawRobotActions(&env.robot);
     DrawRobotBattery(&env.robot);

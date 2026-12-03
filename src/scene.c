@@ -1,5 +1,6 @@
 #include "../includes/scene.h"
 #include "../includes/utils.h"
+#include "../includes/reinforcement.h"
 
 #include "raymath.h"
 
@@ -93,7 +94,7 @@ void DrawRobotBattery(const Robot *robot) {
                    BLACK);
 }
 
-void DrawReinforcementMode(void) {
+void DrawReinforcementMode(const Agent *agent) {
   const float batteryWidth = 150.0f;
   const float batteryHeight = 30.0f;
   const float margin = 20.0f;
@@ -106,6 +107,8 @@ void DrawReinforcementMode(void) {
   Rectangle exploit = {x, y, barWidth, barHeight};
   Rectangle explore = {x + barWidth + gap, y, barWidth, barHeight};
 
-  DrawActionButton(exploit, "EXPLOIT", false);
-  DrawActionButton(explore, "EXPLORE", false);
+  DrawActionButton(exploit, "EXPLOIT", agent->mode == AGENT_EXPLOITATION);
+  DrawActionButton(explore, "EXPLORE", agent->mode == AGENT_EXPLORATION);
+
+  DrawCenteredText(TextFormat("EPISODE: %d", agent->episode), (Rectangle){x, y + 30, 2*barWidth, barHeight}, 15, BLACK);
 }

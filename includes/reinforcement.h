@@ -1,10 +1,12 @@
-#ifndef REINFORCEMENT
-#define REINFORCEMENT
+#ifndef REINFORCEMENT_H
+#define REINFORCEMENT_H
 
 #include "robot.h"
 #include "scene.h"
 #include "trash.h"
 #include <raylib.h>
+
+#define MAX_EPISODES 10000
 
 #define SCREEN_WIDTH_CHUNKS 40
 #define SCREEN_HEIGHT_CHUNKS 20
@@ -12,11 +14,10 @@
 #define CHUNK_WIDTH (SCREEN_WIDTH / SCREEN_WIDTH_CHUNKS)
 #define CHUNK_HEIGHT (SCREEN_HEIGHT / SCREEN_HEIGHT_CHUNKS)
 
-#define MAX_ENERGY_LEVEL 4    // 25% - 50% - 75% - 100%
-#define MAX_CARRYING_STATES 2 // true or false
-#define MAX_ROBOT_DIRECTIONS                                                   \
-  8 // 360 / 45
-    //
+#define MAX_ENERGY_LEVEL 4     // 25% - 50% - 75% - 100%
+#define MAX_CARRYING_STATES 2  // true or false
+#define MAX_ROBOT_DIRECTIONS 8 // 360 / 45
+
 #define REWARD_GRAB 20.0f
 #define REWARD_DISPOSE 50.0f
 #define REWARD_RECHARGE 10.0f
@@ -33,12 +34,17 @@
 
 #define MAX_ACTIONS ROBOT_ACTION_COUNT
 
-typedef struct {
+typedef enum { AGENT_EXPLORATION, AGENT_EXPLOITATION } AgentMode;
+
+typedef struct Agent {
   float qTable[MAX_STATES][MAX_ACTIONS];
 
   float explorationRate;
   float learningRate;
   float discountFactor;
+
+  int episode;
+  AgentMode mode;
 } Agent;
 
 typedef struct {
@@ -60,7 +66,7 @@ Environment InitEnv();
 State GetState(const Environment env);
 int CalculateStateIndex(const State state);
 
-RobotAction ChooseAction(const Agent agent, const int stateIndex);
+RobotAction ChooseAction(Agent *agent, const int stateIndex);
 float CalculateReward(const State currentState, const State nextState,
                       const RobotAction action);
 void TrainAgent(Agent *agent, Environment *env);
@@ -70,5 +76,8 @@ void UpdateQTable(Agent *agent, const State currentState,
 
 Vector2 GetRelativePosition(Vector2 robotPosition, float robotAngle,
                             Vector2 trashPosition);
+
+bool AreAllTrashDisposed(const Trash trash[TRASH_COUNT]);
+bool IsEpisodeFinished(const Environment *env);
 
 #endif

@@ -5,7 +5,13 @@
 #include <stdlib.h>
 
 Agent InitAgent() {
-  Agent agent = {.qTable = {{0}}, .explorationRate = 0.95, .learningRate = 0.1, .discountFactor = 0.9};
+  Agent agent = {
+      .qTable = {{0}},
+      .explorationRate = 0.95,
+      .learningRate = 0.1,
+      .discountFactor = 0.9,
+      .episode = 0,
+  };
 
   return agent;
 }
@@ -19,19 +25,22 @@ Environment InitEnv(void) {
   return env;
 }
 
-RobotAction ChooseAction(const Agent agent, const int stateIndex) {
+RobotAction ChooseAction(Agent *agent, const int stateIndex) {
 
   float random = (float)rand() / (float)RAND_MAX;
 
   // EXPLORATION
-  if (random < agent.explorationRate) {
+  if (random < agent->explorationRate) {
+    agent->mode = AGENT_EXPLORATION;
     return rand() % MAX_ACTIONS;
   }
+
   // EXPLOTATION
   int bestAction = 0;
+  agent->mode = AGENT_EXPLOITATION;
 
   for (int i = 1; i < MAX_ACTIONS; i++) {
-    if (agent.qTable[stateIndex][i] > agent.qTable[stateIndex][bestAction]) {
+    if (agent->qTable[stateIndex][i] > agent->qTable[stateIndex][bestAction]) {
       bestAction = i;
     }
   }
@@ -53,6 +62,9 @@ State GetState(const Environment env) {
   };
 
   for (int i = 0; i < TRASH_COUNT; i++) {
+    if(env.trash[i].state == TRASH_DISPOSED)
+      continue;
+
     state.trash[i].position = GetRelativePosition(
         env.robot.position, env.robot.angle, env.trash[i].position);
 
@@ -66,11 +78,16 @@ void TrainAgent(Agent *agent, Environment *env) {
   float deltaTime = GetFrameTime();
   // HandleRobotInput(&env->robot);
 
+  if (IsEpisodeFinished(env)) {
+    agent->episode++;
+    *env = InitEnv();
+  }
+
   State currentState = GetState(*env);
 
   int stateIndex = CalculateStateIndex(currentState);
 
-  RobotAction action = ChooseAction(*agent, stateIndex);
+  RobotAction action = ChooseAction(agent, stateIndex);
 
   env->robot.action = action;
 
@@ -125,17 +142,51 @@ float CalculateReward(const State currentState, const State nextState,
   float reward = 0.0f;
 
   if (action == ROBOT_ACTION_GRAB) {
+    // robo ja tem lixo e tenta pegar -> PENALIDADE
     if (currentState.robot.carriedTrashIndex != -1)
       reward += PENALTY_ALREADY_CARRYING_TRASH;
+    // robo não carrega lixo e está acima de um lixo -> RECOMPENSA
     if (currentState.robot.carriedTrashIndex == -1 &&
         IsRobotInsideTrash(&currentState.robot, currentState.trash))
       reward += REWARD_GRAB;
+    // robo não carrega lixo e não está acima de um lixo -> PENALIDADE
     if (currentState.robot.carriedTrashIndex == -1 &&
         !IsRobotInsideTrash(&currentState.robot, currentState.trash))
       reward += PENALTY_EMPTY_GRAB;
+
+  } 
+  else if(action == ROBOT_ACTION_IDLE){
+    // robo está parado e tem lixo para pegar -> PENALIDADE
+    if(!AreAllTrashDisposed(currentState.trash)){
+
+    } 
+    // robo está parado e não tem lixo -> RECOMPENSA
+    else {
+
+    }
+  }
+  else if (action == ROBOT_ACTION_BACKWARD ||
+             action == ROBOT_ACTION_FORWARD ||
+             action == ROBOT_ACTION_ROTATE_LEFT ||
+             action == ROBOT_ACTION_ROTATE_RIGHT) {
+
+
   }
 
   return reward;
+}
+
+bool AreAllTrashDisposed(const Trash trash[TRASH_COUNT]) {
+  for (int i = 0; i < TRASH_COUNT; i++) {
+    if (trash[i].state == TRASH_ACTIVE)
+      return false;
+  }
+
+  return true;
+}
+
+bool IsEpisodeFinished(const Environment *env) {
+  return env->robot.energy <= 0 || AreAllTrashDisposed(env->trash);
 }
 
 int CalculateStateIndex(const State state) {

@@ -23,7 +23,7 @@ int main(void) {
     DrawRobot(&env.robot);
     DrawRobotActions(&env.robot);
     DrawRobotBattery(&env.robot);
-    DrawReinforcementMode();
+    DrawReinforcementMode(&agent);
     EndDrawing();
   }
 

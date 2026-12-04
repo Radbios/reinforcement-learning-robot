@@ -12,10 +12,11 @@ typedef enum { TRASH_DISPOSED, TRASH_ACTIVE, TRASH_CARRIED } TrashState;
 typedef struct {
   Vector2 position;
   TrashState state;
+  bool active;
 } Trash;
 
 void InitTrash(Trash trash[TRASH_COUNT]);
-void DrawOneTrash(Vector2 position);
+void DrawOneTrash(Vector2 position, bool active);
 void DrawTrash(const Trash trash[TRASH_COUNT]);
 void UpdateRobotTrashInteraction(Robot *robot, Trash trash[TRASH_COUNT]);
 

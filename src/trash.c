@@ -15,8 +15,8 @@ void InitTrash(Trash trash[TRASH_COUNT]) {
   }
 }
 
-void DrawOneTrash(Vector2 position) {
-  DrawCircleV(position, TRASH_RADIUS, BROWN);
+void DrawOneTrash(Vector2 position, bool active) {
+  DrawCircleV(position, TRASH_RADIUS, active ? GREEN : BROWN);
   DrawCircleLines((int)position.x, (int)position.y, TRASH_RADIUS, DARKBROWN);
 }
 
@@ -25,7 +25,7 @@ void DrawTrash(const Trash trash[TRASH_COUNT]) {
     if (trash[i].state != TRASH_ACTIVE)
       continue;
 
-    DrawOneTrash(trash[i].position);
+    DrawOneTrash(trash[i].position, trash[i].active);
   }
 }  
                           

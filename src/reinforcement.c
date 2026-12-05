@@ -4,17 +4,16 @@
 #include <math.h>
 #include <raymath.h>
 #include <stdlib.h>
+#include <string.h>
 
-Agent InitAgent() {
-  Agent agent = {
-      .qTable = {{0}},
-      .explorationRate = 0.95,
-      .learningRate = 0.1,
-      .discountFactor = 0.9,
-      .episode = 0,
-  };
+void InitAgent(Agent *agent) {
+  memset(agent->qTable, 0, sizeof(agent->qTable));
 
-  return agent;
+  agent->explorationRate = INITIAL_EXPLORATION_RATE;
+  agent->learningRate = 0.1f;
+  agent->discountFactor = 0.9f;
+  agent->episode = 0;
+  agent->mode = AGENT_NONE;
 }
 
 Environment InitEnv(void) {
@@ -81,6 +80,12 @@ void TrainAgent(Agent *agent, Environment *env) {
   // HandleRobotInput(&env->robot);
 
   if (IsEpisodeFinished(env)) {
+    agent->explorationRate *= EXPLORATION_DECAY;
+
+    if (agent->explorationRate < MIN_EXPLORATION_RATE)
+      agent->explorationRate = MIN_EXPLORATION_RATE;
+
+
     agent->episode++;
     *env = InitEnv();
   }
@@ -88,7 +93,7 @@ void TrainAgent(Agent *agent, Environment *env) {
   State currentState = GetState(*env);
 
   // REMOVER
-  int menorValor = INFINITY;
+  float menorValor = INFINITY;
   int menorIdx = 0;
   for (int i = 0; i < TRASH_COUNT; i++) {
     Vector2 vec = currentState.trash[i].position;
@@ -178,15 +183,40 @@ float CalculateReward(const State currentState, const State nextState,
   } else if (action == ROBOT_ACTION_IDLE) {
     // robo está parado e tem lixo para pegar -> PENALIDADE
     if (!AreAllTrashDisposed(currentState.trash)) {
-
+      reward += PENALTY_IDLE_WITH_TRASH;
     }
     // robo está parado e não tem lixo -> RECOMPENSA
     else {
+      reward += REWARD_IDLE_ALL_DISPOSED;
     }
   } else if (action == ROBOT_ACTION_BACKWARD ||
              action == ROBOT_ACTION_FORWARD ||
              action == ROBOT_ACTION_ROTATE_LEFT ||
              action == ROBOT_ACTION_ROTATE_RIGHT) {
+
+    float menorDistancia = INFINITY;
+    int menorIdx = -1;
+    for (int i = 0; i < TRASH_COUNT; i++) {
+      if (currentState.trash[i].state != TRASH_ACTIVE)
+        continue;
+      Vector2 vec = currentState.trash[i].position;
+      float distance = Vector2Length(vec);
+
+      if (distance < menorDistancia) {
+        menorDistancia = distance;
+        menorIdx = i;
+      }
+    }
+
+    if (menorIdx != -1) {
+      float outraDistancia = Vector2Length(nextState.trash[menorIdx].position);
+
+      if (outraDistancia < menorDistancia) {
+        reward += REWARD_APPROACH_TRASH;
+      } else {
+        reward += PENALTY_NOT_APPROACHING_TRASH;
+      }
+    }
   }
 
   return reward;

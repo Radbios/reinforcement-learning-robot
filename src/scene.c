@@ -110,5 +110,6 @@ void DrawReinforcementMode(const Agent *agent) {
   DrawActionButton(exploit, "EXPLOIT", agent->mode == AGENT_EXPLOITATION);
   DrawActionButton(explore, "EXPLORE", agent->mode == AGENT_EXPLORATION);
 
-  DrawCenteredText(TextFormat("EPISODE: %d", agent->episode), (Rectangle){x, y + 30, 2*barWidth, barHeight}, 15, BLACK);
+  DrawCenteredText(TextFormat("EXPLORATION RATE: %.0f%%", agent->explorationRate*100), (Rectangle){x, y + 30, 2*barWidth, barHeight}, 15, BLACK);
+  DrawCenteredText(TextFormat("EPISODE: %d", agent->episode), (Rectangle){x, y + 50, 2*barWidth, barHeight}, 15, BLACK);
 }

@@ -81,7 +81,7 @@ void DrawRobot(const Robot *robot) {
     Vector2 trashPosition =
         Vector2Subtract(robot->position, Vector2Scale(direction, rearOffset));
 
-    DrawOneTrash(trashPosition);
+    DrawOneTrash(trashPosition, true);
   }
 }
 

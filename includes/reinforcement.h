@@ -36,10 +36,20 @@
 #define REWARD_RECHARGE 10.0f
 
 #define PENALTY_ALREADY_CARRYING_TRASH -10.0f
-#define PENALTY_EMPTY_GRAB -10.0f
+#define PENALTY_EMPTY_GRAB -20.0f
 #define PENALTY_EMPTY_DISPOSE -10.0f
 #define PENALTY_NO_ENERGY -50.0f
 #define PENALTY_INVALID_ACTION -5.0f
+
+#define PENALTY_IDLE_WITH_TRASH       -2.0f
+#define REWARD_IDLE_ALL_DISPOSED      100.0f
+
+#define REWARD_APPROACH_TRASH          20.0f
+#define PENALTY_NOT_APPROACHING_TRASH  -2.0f
+
+#define INITIAL_EXPLORATION_RATE 0.95f
+#define MIN_EXPLORATION_RATE     0.01f
+#define EXPLORATION_DECAY        0.995f
 
 #define MAX_STATES                                                             \
   (SCREEN_WIDTH_CHUNKS * SCREEN_HEIGHT_CHUNKS * MAX_ROBOT_DIRECTIONS *         \
@@ -47,7 +57,7 @@
 
 #define MAX_ACTIONS ROBOT_ACTION_COUNT
 
-typedef enum { AGENT_EXPLORATION, AGENT_EXPLOITATION } AgentMode;
+typedef enum { AGENT_NONE, AGENT_EXPLORATION, AGENT_EXPLOITATION } AgentMode;
 
 typedef struct Agent {
   float qTable[MAX_STATES][MAX_ACTIONS];
@@ -74,7 +84,7 @@ typedef struct {
   Trash trash[TRASH_COUNT];
 } State;
 
-Agent InitAgent();
+void InitAgent(Agent *agent);
 Environment InitEnv();
 State GetState(const Environment env);
 int CalculateStateIndex(const State state);

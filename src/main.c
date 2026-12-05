@@ -9,8 +9,10 @@ int main(void) {
   InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Robot");
   SetTargetFPS(60);
 
+  static Agent agent;
+
   Environment env = InitEnv();
-  Agent agent = InitAgent();
+  InitAgent(&agent);
 
   while (!WindowShouldClose()) {
     TrainAgent(&agent, &env);

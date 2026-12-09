@@ -48,9 +48,9 @@
 #define REWARD_APPROACH_TRASH 20.0f
 #define PENALTY_NOT_APPROACHING_TRASH -2.0f
 
-#define INITIAL_EXPLORATION_RATE 0.95f
+#define INITIAL_EXPLORATION_RATE 0.1f
 #define MIN_EXPLORATION_RATE 0.01f
-#define EXPLORATION_DECAY 0.9995f
+#define EXPLORATION_DECAY 0.999995f
 
 #define MAX_STATES                                                             \
   (SCREEN_WIDTH_CHUNKS * SCREEN_HEIGHT_CHUNKS * MAX_ROBOT_DIRECTIONS *         \
@@ -90,6 +90,9 @@ typedef struct {
   Vector2 rechargeRelativePosition;
   Vector2 disposalRelativePosition;
 } State;
+
+bool ExportTrain(const Agent *agent, const char *file);
+bool ImportTrain(Agent *agent, const char *file);
 
 void InitAgent(Agent *agent);
 Environment InitEnv();

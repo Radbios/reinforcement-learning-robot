@@ -92,6 +92,60 @@ State GetState(const Environment env) {
   return state;
 }
 
+bool ImportTrain(Agent *agent, const char *file) {
+
+  FILE *train = fopen(file, "r");
+
+  if (train == NULL) {
+    perror("Erro ao abrir arquivo de treinamento");
+    return false;
+  }
+
+  if (fscanf(train, "%d\n%f\n%f\n%f\n", &agent->episode,
+             &agent->explorationRate, &agent->learningRate,
+             &agent->discountFactor) != 4) {
+    fclose(train);
+    return false;
+  }
+
+  for (int i = 0; i < MAX_STATES; i++) {
+    for (int j = 0; j < ROBOT_ACTION_COUNT; j++) {
+
+      if (fscanf(train, "%f", &agent->qTable[i][j]) != 1) {
+        fclose(train);
+        return false;
+      }
+    }
+  }
+
+  fclose(train);
+
+  return true;
+}
+
+bool ExportTrain(const Agent *agent, const char *file) {
+
+  FILE *train = fopen(file, "w");
+
+  if (train == NULL) {
+    perror("Erro ao criar arquivo de treinamento");
+    return false;
+  }
+
+  fprintf(train, "%d\n%f\n%f\n%f\n", agent->episode, agent->explorationRate,
+          agent->learningRate, agent->discountFactor);
+
+  for (int i = 0; i < MAX_STATES; i++) {
+    for (int j = 0; j < ROBOT_ACTION_COUNT; j++) {
+      fprintf(train, "%f ", agent->qTable[i][j]);
+    }
+    fprintf(train, "\n");
+  }
+
+  fclose(train);
+  return true;
+}
+
 void TrainAgent(Agent *agent, Environment *env) {
   float deltaTime = GetFrameTime();
   // HandleRobotInput(&env->robot);
@@ -103,6 +157,12 @@ void TrainAgent(Agent *agent, Environment *env) {
       agent->explorationRate = MIN_EXPLORATION_RATE;
 
     agent->episode++;
+    if (agent->episode % 20000 == 0) {
+      if (!ExportTrain(agent, "train.agent")) {
+        printf("[ERROR] Train Export\n");
+      }
+    }
+
     *env = InitEnv();
   }
 
@@ -210,27 +270,58 @@ float CalculateReward(const State currentState, const State nextState,
              action == ROBOT_ACTION_ROTATE_LEFT ||
              action == ROBOT_ACTION_ROTATE_RIGHT) {
 
-    float menorDistancia = INFINITY;
-    int menorIdx = -1;
+    float currentTrashDistance = INFINITY;
+    int nearestTrashIndex = -1;
+
     for (int i = 0; i < TRASH_COUNT; i++) {
       if (currentState.trash[i].state != TRASH_ACTIVE)
         continue;
-      Vector2 vec = currentState.trash[i].position;
-      float distance = Vector2Length(vec);
 
-      if (distance < menorDistancia) {
-        menorDistancia = distance;
-        menorIdx = i;
+      Vector2 trashRelativePosition = currentState.trash[i].position;
+      float trashDistance = Vector2Length(trashRelativePosition);
+
+      if (trashDistance < currentTrashDistance) {
+        currentTrashDistance = trashDistance;
+        nearestTrashIndex = i;
       }
     }
 
-    if (menorIdx != -1) {
-      float outraDistancia = Vector2Length(nextState.trash[menorIdx].position);
+    if (nearestTrashIndex != -1) {
+      // se o robô se mover (frente ou trás), verificar se houve aproximação
+      if (action == ROBOT_ACTION_BACKWARD || action == ROBOT_ACTION_FORWARD) {
+        float nextTrashDistance =
+            Vector2Length(nextState.trash[nearestTrashIndex].position);
 
-      if (outraDistancia < menorDistancia) {
-        reward += REWARD_APPROACH_TRASH;
-      } else {
-        reward += PENALTY_NOT_APPROACHING_TRASH;
+        if (nextTrashDistance < currentTrashDistance) {
+          reward += REWARD_APPROACH_TRASH;
+        } else {
+          reward += PENALTY_NOT_APPROACHING_TRASH;
+        }
+      }
+      // se o robô mudar o ângulo (direita ou esquerda), verificar alinhamento
+      // com o lixo mais proximo
+      else if (action == ROBOT_ACTION_ROTATE_LEFT ||
+               action == ROBOT_ACTION_ROTATE_RIGHT) {
+
+        Vector2 robotForward = {1.0f, 0.0f};
+
+        Vector2 currentTarget = currentState.trash[nearestTrashIndex].position;
+        if (Vector2Length(currentTarget) > 0.0f)
+          currentTarget = Vector2Normalize(currentTarget);
+        float currentAlignment = Vector2DotProduct(robotForward, currentTarget);
+
+        Vector2 nextDirection = {cosf(nextState.robot.angle * DEG2RAD),
+                                 sinf(nextState.robot.angle * DEG2RAD)};
+
+        Vector2 nextTarget = nextState.trash[nearestTrashIndex].position;
+        if (Vector2Length(nextTarget) > 0.0f)
+          nextTarget = Vector2Normalize(nextTarget);
+        float nextAlignment = Vector2DotProduct(nextDirection, nextTarget);
+
+        if (nextAlignment > currentAlignment)
+          reward += REWARD_APPROACH_TRASH;
+        else
+          reward += PENALTY_NOT_APPROACHING_TRASH;
       }
     }
   } else if (action == ROBOT_ACTION_RECHARGE) {

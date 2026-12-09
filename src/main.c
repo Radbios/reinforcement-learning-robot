@@ -12,12 +12,13 @@ int main(void) {
   static Agent agent;
 
   Environment env = InitEnv();
-  InitAgent(&agent);
+
+  if (!ImportTrain(&agent, "train.agent")) {
+    InitAgent(&agent);
+  }
 
   while (!WindowShouldClose()) {
-    for (int i = 0; i < 400; i++) {
       TrainAgent(&agent, &env);
-    }
 
     BeginDrawing();
     ClearBackground(GRAY);

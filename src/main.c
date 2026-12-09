@@ -1,7 +1,7 @@
+#include "../includes/reinforcement.h"
 #include "../includes/robot.h"
 #include "../includes/scene.h"
 #include "../includes/trash.h"
-#include "../includes/reinforcement.h"
 
 #include "raylib.h"
 
@@ -15,7 +15,9 @@ int main(void) {
   InitAgent(&agent);
 
   while (!WindowShouldClose()) {
-    TrainAgent(&agent, &env);
+    for (int i = 0; i < 400; i++) {
+      TrainAgent(&agent, &env);
+    }
 
     BeginDrawing();
     ClearBackground(GRAY);

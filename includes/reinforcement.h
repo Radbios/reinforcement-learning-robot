@@ -24,36 +24,40 @@
 #define RELATIVE_FRONT_LEFT 7
 #define RELATIVE_ON_TRASH 8
 
-#define MAX_ROBOT_RELATIVE_DISTANCE 9
-
-#define MAX_ENERGY_LEVEL 4            // 25% - 50% - 75% - 100%
-#define MAX_CARRYING_STATES 2         // true or false
-#define MAX_ROBOT_DIRECTIONS 8        // 360 / 45
-#define MAX_ROBOT_RELATIVE_DISTANCE 9 // 360 / 45
+#define MAX_ENERGY_LEVEL 4 // 25% - 50% - 75% - 100%
+#define MAX_CARRYING_STATES 2 // true or false
+#define MAX_ROBOT_DIRECTIONS  8                 // 360 / 45
+                                                //
+#define MAX_ROBOT_RELATIVE_TRASH_DIRECTION 9    // 360 / 45
+#define MAX_ROBOT_RELATIVE_DISPOSAL_DIRECTION 9 // 360 / 45
+#define MAX_ROBOT_RELATIVE_RECHARGE_DIRECTION 9 // 360 / 45
 
 #define REWARD_GRAB 20.0f
 #define REWARD_DISPOSE 50.0f
 #define REWARD_RECHARGE 10.0f
 
 #define PENALTY_ALREADY_CARRYING_TRASH -10.0f
-#define PENALTY_EMPTY_GRAB -20.0f
+#define PENALTY_EMPTY_GRAB -40.0f
 #define PENALTY_EMPTY_DISPOSE -10.0f
 #define PENALTY_NO_ENERGY -50.0f
 #define PENALTY_INVALID_ACTION -5.0f
 
-#define PENALTY_IDLE_WITH_TRASH       -2.0f
-#define REWARD_IDLE_ALL_DISPOSED      100.0f
+#define PENALTY_IDLE_WITH_TRASH -2.0f
+#define REWARD_IDLE_ALL_DISPOSED 100.0f
 
-#define REWARD_APPROACH_TRASH          20.0f
-#define PENALTY_NOT_APPROACHING_TRASH  -2.0f
+#define REWARD_APPROACH_TRASH 20.0f
+#define PENALTY_NOT_APPROACHING_TRASH -2.0f
 
 #define INITIAL_EXPLORATION_RATE 0.95f
-#define MIN_EXPLORATION_RATE     0.01f
-#define EXPLORATION_DECAY        0.995f
+#define MIN_EXPLORATION_RATE 0.01f
+#define EXPLORATION_DECAY 0.9995f
 
 #define MAX_STATES                                                             \
   (SCREEN_WIDTH_CHUNKS * SCREEN_HEIGHT_CHUNKS * MAX_ROBOT_DIRECTIONS *         \
-   MAX_ENERGY_LEVEL * MAX_CARRYING_STATES * MAX_ROBOT_RELATIVE_DISTANCE)
+   MAX_ENERGY_LEVEL * MAX_CARRYING_STATES *                                    \
+   MAX_ROBOT_RELATIVE_TRASH_DIRECTION *                                        \
+   MAX_ROBOT_RELATIVE_DISPOSAL_DIRECTION *                                     \
+   MAX_ROBOT_RELATIVE_RECHARGE_DIRECTION)
 
 #define MAX_ACTIONS ROBOT_ACTION_COUNT
 
@@ -82,6 +86,9 @@ typedef struct {
 typedef struct {
   Robot robot;
   Trash trash[TRASH_COUNT];
+
+  Vector2 rechargeRelativePosition;
+  Vector2 disposalRelativePosition;
 } State;
 
 void InitAgent(Agent *agent);
@@ -98,7 +105,7 @@ void UpdateQTable(Agent *agent, const State currentState,
                   const State nextState);
 
 Vector2 GetRelativePosition(Vector2 robotPosition, float robotAngle,
-                            Vector2 trashPosition);
+                            Vector2 targetPosition);
 
 bool AreAllTrashDisposed(const Trash trash[TRASH_COUNT]);
 bool IsEpisodeFinished(const Environment *env);

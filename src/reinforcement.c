@@ -2,7 +2,9 @@
 #include "../includes/robot.h"
 #include "../includes/trash.h"
 #include <math.h>
+#include <raylib.h>
 #include <raymath.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -48,6 +50,13 @@ RobotAction ChooseAction(Agent *agent, const int stateIndex) {
   return bestAction;
 }
 
+Vector2 GetRectangleCenter(Rectangle rec) {
+  return (Vector2){
+      .x = rec.x + (rec.width / 2),
+      .y = rec.y + (rec.height / 2),
+  };
+}
+
 State GetState(const Environment env) {
 
   Robot robot = {
@@ -61,7 +70,7 @@ State GetState(const Environment env) {
       .robot = robot,
   };
 
-  // RELATIVE POSITIONS
+  // TRASH RELATIVE POSITIONS
   for (int i = 0; i < TRASH_COUNT; i++) {
     if (env.trash[i].state == TRASH_DISPOSED)
       continue;
@@ -71,6 +80,14 @@ State GetState(const Environment env) {
 
     state.trash[i].state = env.trash[i].state;
   }
+
+  state.rechargeRelativePosition =
+      GetRelativePosition(env.robot.position, env.robot.angle,
+                          GetRectangleCenter(env.rechargeStation));
+
+  state.disposalRelativePosition =
+      GetRelativePosition(env.robot.position, env.robot.angle,
+                          GetRectangleCenter(env.disposalStation));
 
   return state;
 }
@@ -84,7 +101,6 @@ void TrainAgent(Agent *agent, Environment *env) {
 
     if (agent->explorationRate < MIN_EXPLORATION_RATE)
       agent->explorationRate = MIN_EXPLORATION_RATE;
-
 
     agent->episode++;
     *env = InitEnv();
@@ -149,9 +165,9 @@ void UpdateQTable(Agent *agent, const State currentState,
 }
 
 Vector2 GetRelativePosition(Vector2 robotPosition, float robotAngle,
-                            Vector2 trashPosition) {
-  float dx = trashPosition.x - robotPosition.x;
-  float dy = trashPosition.y - robotPosition.y;
+                            Vector2 targetPosition) {
+  float dx = targetPosition.x - robotPosition.x;
+  float dy = targetPosition.y - robotPosition.y;
 
   float angle = robotAngle * DEG2RAD;
 
@@ -172,12 +188,12 @@ float CalculateReward(const State currentState, const State nextState,
     if (currentState.robot.carriedTrashIndex != -1)
       reward += PENALTY_ALREADY_CARRYING_TRASH;
     // robo não carrega lixo e está acima de um lixo -> RECOMPENSA
-    if (currentState.robot.carriedTrashIndex == -1 &&
-        IsRobotInsideTrash(&currentState.robot, currentState.trash))
+    else if (currentState.robot.carriedTrashIndex == -1 &&
+             IsRobotInsideTrash(&currentState.robot, currentState.trash) != -1)
       reward += REWARD_GRAB;
     // robo não carrega lixo e não está acima de um lixo -> PENALIDADE
-    if (currentState.robot.carriedTrashIndex == -1 &&
-        !IsRobotInsideTrash(&currentState.robot, currentState.trash))
+    else if (currentState.robot.carriedTrashIndex == -1 &&
+             IsRobotInsideTrash(&currentState.robot, currentState.trash) == -1)
       reward += PENALTY_EMPTY_GRAB;
 
   } else if (action == ROBOT_ACTION_IDLE) {
@@ -216,6 +232,29 @@ float CalculateReward(const State currentState, const State nextState,
       } else {
         reward += PENALTY_NOT_APPROACHING_TRASH;
       }
+    }
+  } else if (action == ROBOT_ACTION_RECHARGE) {
+    // se esta tentando carregar e está dentro da area de carregamento
+    if (IsRobotInsideRechargeArea(&currentState.robot)) {
+      reward += REWARD_RECHARGE;
+    }
+    // se está tentando carregar e não está na área de carregamento
+    else {
+      reward += PENALTY_INVALID_ACTION;
+    }
+  } else if (action == ROBOT_ACTION_RELEASE) {
+    // se está tentando soltar o lixo, está na zona de descarte
+    if (IsRobotInsideDisposal(&currentState.robot)) {
+      // e está carregando lixo
+      if (currentState.robot.carriedTrashIndex != -1)
+        reward += REWARD_DISPOSE;
+      // e está sem lixo
+      else
+        reward += PENALTY_EMPTY_DISPOSE;
+    }
+    // se está tentando soltar o lixo e não está na zona de descarte
+    else {
+      reward += PENALTY_INVALID_ACTION;
     }
   }
 
@@ -283,7 +322,11 @@ int CalculateStateIndex(const State state) {
   if (direction >= MAX_ROBOT_DIRECTIONS)
     direction = 0;
 
-  int relativeDirection = GetNearestTrashDirection(&state);
+  int trashRelativeDirection = GetNearestTrashDirection(&state);
+  int disposalRelativeDirection =
+      CalculateRelativeDirection(state.disposalRelativePosition);
+  int rechargeRelativeDirection =
+      CalculateRelativeDirection(state.rechargeRelativePosition);
 
   int carrying = (state.robot.carriedTrashIndex != -1) ? 1 : 0;
 
@@ -293,7 +336,13 @@ int CalculateStateIndex(const State state) {
   stateIndex = stateIndex * MAX_ROBOT_DIRECTIONS + direction;
   stateIndex = stateIndex * MAX_ENERGY_LEVEL + energyLevel;
   stateIndex = stateIndex * MAX_CARRYING_STATES + carrying;
-  stateIndex = stateIndex * MAX_ROBOT_RELATIVE_DISTANCE + relativeDirection;
+  stateIndex =
+      stateIndex * MAX_ROBOT_RELATIVE_TRASH_DIRECTION + trashRelativeDirection;
+  stateIndex = stateIndex * MAX_ROBOT_RELATIVE_DISPOSAL_DIRECTION +
+               disposalRelativeDirection;
+
+  stateIndex = stateIndex * MAX_ROBOT_RELATIVE_RECHARGE_DIRECTION +
+               rechargeRelativeDirection;
 
   return stateIndex;
 }

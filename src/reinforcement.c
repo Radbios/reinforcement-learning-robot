@@ -1,6 +1,7 @@
 #include "../includes/reinforcement.h"
 #include "../includes/robot.h"
 #include "../includes/trash.h"
+#include "../includes/utils.h"
 #include <math.h>
 #include <raylib.h>
 #include <raymath.h>
@@ -24,6 +25,16 @@ Environment InitEnv(void) {
   env.robot = InitRobot();
   InitTrash(env.trash);
 
+  env.rechargeStation = (Rectangle){.x = RECHARGE_X,
+                                    .y = RECHARGE_Y,
+                                    .width = RECHARGE_WIDTH,
+                                    .height = RECHARGE_HEIGHT};
+
+  env.disposalStation = (Rectangle){.x = DISPOSAL_X,
+                                    .y = DISPOSAL_Y,
+                                    .width = DISPOSAL_WIDTH,
+                                    .height = DISPOSAL_HEIGHT};
+
   return env;
 }
 
@@ -40,7 +51,6 @@ RobotAction ChooseAction(Agent *agent, const int stateIndex) {
   // EXPLOTATION
   int bestAction = 0;
   agent->mode = AGENT_EXPLOITATION;
-
   for (int i = 1; i < MAX_ACTIONS; i++) {
     if (agent->qTable[stateIndex][i] > agent->qTable[stateIndex][bestAction]) {
       bestAction = i;
@@ -149,7 +159,6 @@ bool ExportTrain(const Agent *agent, const char *file) {
 void TrainAgent(Agent *agent, Environment *env) {
   float deltaTime = GetFrameTime();
   // HandleRobotInput(&env->robot);
-
   if (IsEpisodeFinished(env)) {
     agent->explorationRate *= EXPLORATION_DECAY;
 
@@ -157,37 +166,12 @@ void TrainAgent(Agent *agent, Environment *env) {
       agent->explorationRate = MIN_EXPLORATION_RATE;
 
     agent->episode++;
-    if (agent->episode % 20000 == 0) {
-      if (!ExportTrain(agent, "train.agent")) {
-        printf("[ERROR] Train Export\n");
-      }
-    }
-
     *env = InitEnv();
   }
 
   State currentState = GetState(*env);
 
-  // REMOVER
-  float menorValor = INFINITY;
-  int menorIdx = 0;
-  for (int i = 0; i < TRASH_COUNT; i++) {
-    Vector2 vec = currentState.trash[i].position;
-    float distance = Vector2Length(vec);
-
-    if (distance < menorValor) {
-      menorValor = distance;
-      menorIdx = i;
-    }
-
-    env->trash[i].active = 0;
-  }
-
-  env->trash[menorIdx].active = 1;
-
-  // END REMOVER
-
-  int stateIndex = CalculateStateIndex(currentState);
+  int stateIndex = CalculateStateIndex(&currentState);
 
   RobotAction action = ChooseAction(agent, stateIndex);
 
@@ -206,8 +190,8 @@ void TrainAgent(Agent *agent, Environment *env) {
 void UpdateQTable(Agent *agent, const State currentState,
                   const RobotAction action, const float reward,
                   const State nextState) {
-  int currentStateID = CalculateStateIndex(currentState);
-  int nextStateID = CalculateStateIndex(nextState);
+  int currentStateID = CalculateStateIndex(&currentState);
+  int nextStateID = CalculateStateIndex(&nextState);
 
   float currentQ = agent->qTable[currentStateID][action];
 
@@ -239,6 +223,44 @@ Vector2 GetRelativePosition(Vector2 robotPosition, float robotAngle,
   return relativePosition;
 }
 
+float GetApproachReward(RobotEnergy energy) {
+  switch (energy) {
+  case ROBOT_ENERGY_VERY_LOW:
+    return REWARD_APPROACH_TARGET_CRITICAL;
+
+  case ROBOT_ENERGY_LOW:
+    return REWARD_APPROACH_TARGET_LOW;
+
+  case ROBOT_ENERGY_MEDIUM:
+    return REWARD_APPROACH_TARGET_MEDIUM;
+
+  case ROBOT_ENERGY_HIGHT:
+    return REWARD_APPROACH_TARGET_HIGH;
+
+  default:
+    return 0.0f;
+  }
+}
+
+float GetFarTargetPenalty(RobotEnergy energy) {
+  switch (energy) {
+  case ROBOT_ENERGY_VERY_LOW:
+    return PENALTY_FAR_TARGET_CRITICAL;
+
+  case ROBOT_ENERGY_LOW:
+    return PENALTY_FAR_TARGET_LOW;
+
+  case ROBOT_ENERGY_MEDIUM:
+    return PENALTY_FAR_TARGET_MEDIUM;
+
+  case ROBOT_ENERGY_HIGHT:
+    return PENALTY_FAR_TARGET_HIGH;
+
+  default:
+    return 0.0f;
+  }
+}
+
 float CalculateReward(const State currentState, const State nextState,
                       const RobotAction action) {
   float reward = 0.0f;
@@ -247,82 +269,114 @@ float CalculateReward(const State currentState, const State nextState,
     // robo ja tem lixo e tenta pegar -> PENALIDADE
     if (currentState.robot.carriedTrashIndex != -1)
       reward += PENALTY_ALREADY_CARRYING_TRASH;
-    // robo não carrega lixo e está acima de um lixo -> RECOMPENSA
-    else if (currentState.robot.carriedTrashIndex == -1 &&
-             IsRobotInsideTrash(&currentState.robot, currentState.trash) != -1)
+    // robo esta carregando lixo no proximo estado -> RECOMPENSA
+    else if (nextState.robot.carriedTrashIndex != -1)
       reward += REWARD_GRAB;
     // robo não carrega lixo e não está acima de um lixo -> PENALIDADE
-    else if (currentState.robot.carriedTrashIndex == -1 &&
-             IsRobotInsideTrash(&currentState.robot, currentState.trash) == -1)
+    else
       reward += PENALTY_EMPTY_GRAB;
 
+  } else if (action == ROBOT_ACTION_RELEASE) {
+    // se está tentando soltar o lixo, está na zona de descarte
+    if (IsRobotInsideDisposal(&currentState.robot)) {
+      // e está carregando lixo
+      if (currentState.robot.carriedTrashIndex != -1 &&
+          nextState.robot.carriedTrashIndex == -1)
+        reward += REWARD_DISPOSE;
+      // e está sem lixo
+      else
+        reward += PENALTY_EMPTY_DISPOSE;
+    }
+    // se está tentando soltar o lixo e não está na zona de descarte
+    else {
+      reward += PENALTY_INVALID_ACTION;
+    }
   } else if (action == ROBOT_ACTION_IDLE) {
     // robo está parado e tem lixo para pegar -> PENALIDADE
-    if (!AreAllTrashDisposed(currentState.trash)) {
+    if (AreAllTrashNotDisposed(currentState.trash))
       reward += PENALTY_IDLE_WITH_TRASH;
-    }
     // robo está parado e não tem lixo -> RECOMPENSA
-    else {
+    else
       reward += REWARD_IDLE_ALL_DISPOSED;
-    }
   } else if (action == ROBOT_ACTION_BACKWARD ||
              action == ROBOT_ACTION_FORWARD ||
              action == ROBOT_ACTION_ROTATE_LEFT ||
              action == ROBOT_ACTION_ROTATE_RIGHT) {
 
-    float currentTrashDistance = INFINITY;
-    int nearestTrashIndex = -1;
+    // posição inicial do robo: estacão de carregamento
+    Vector2 currentTargetPosition = currentState.rechargeRelativePosition;
+    Vector2 nextTargetPosition = nextState.rechargeRelativePosition;
 
-    for (int i = 0; i < TRASH_COUNT; i++) {
-      if (currentState.trash[i].state != TRASH_ACTIVE)
-        continue;
+    // float currentTargetDistance = Vector2Length(currentTargetPosition);
+    // float nextTargetDistance = Vector2Length(nextTargetPosition);
+    // RobotEnergy currentEnergy = GetRobotLevelEnergy(&currentState.robot);
+    // if (nextTargetDistance < currentTargetDistance)
+    //   reward += GetApproachReward(currentEnergy);
+    // else
+    //   reward += GetFarTargetPenalty(currentEnergy);
 
-      Vector2 trashRelativePosition = currentState.trash[i].position;
-      float trashDistance = Vector2Length(trashRelativePosition);
+    // robo está carregando lixo, ele deve ir para estação de lixo
+    if (currentState.robot.carriedTrashIndex != -1) {
+      currentTargetPosition = currentState.disposalRelativePosition;
+      nextTargetPosition = nextState.disposalRelativePosition;
+    }
+    // robo não está carregando lixo, ele deve ir ao lixo mais proximo à ele
+    else {
+      float currentTrashDistance = INFINITY;
+      int nearestTrashIndex = -1;
 
-      if (trashDistance < currentTrashDistance) {
-        currentTrashDistance = trashDistance;
-        nearestTrashIndex = i;
+      for (int i = 0; i < TRASH_COUNT; i++) {
+        if (currentState.trash[i].state != TRASH_ACTIVE)
+          continue;
+
+        Vector2 trashRelativePosition = currentState.trash[i].position;
+        float trashDistance = Vector2Length(trashRelativePosition);
+
+        if (trashDistance < currentTrashDistance) {
+          currentTrashDistance = trashDistance;
+          nearestTrashIndex = i;
+        }
+      }
+
+      if (nearestTrashIndex != -1) {
+        currentTargetPosition = currentState.trash[nearestTrashIndex].position;
+        nextTargetPosition = nextState.trash[nearestTrashIndex].position;
       }
     }
 
-    if (nearestTrashIndex != -1) {
-      // se o robô se mover (frente ou trás), verificar se houve aproximação
-      if (action == ROBOT_ACTION_BACKWARD || action == ROBOT_ACTION_FORWARD) {
-        float nextTrashDistance =
-            Vector2Length(nextState.trash[nearestTrashIndex].position);
+    // se o robô se mover (frente ou trás), verificar se houve aproximação ao
+    // alvo
+    if (action == ROBOT_ACTION_BACKWARD || action == ROBOT_ACTION_FORWARD) {
+      float currentTargetDistance = Vector2Length(currentTargetPosition);
+      float nextTargetDistance = Vector2Length(nextTargetPosition);
+      if (nextTargetDistance < currentTargetDistance)
+        reward += REWARD_APPROACH_TARGET;
+      else
+        reward += PENALTY_NOT_APPROACHING_TARGET;
+    }
+    // se o robô mudar o ângulo (direita ou esquerda), verificar alinhamento ao
+    // alvo
+    else if (action == ROBOT_ACTION_ROTATE_LEFT ||
+             action == ROBOT_ACTION_ROTATE_RIGHT) {
 
-        if (nextTrashDistance < currentTrashDistance) {
-          reward += REWARD_APPROACH_TRASH;
-        } else {
-          reward += PENALTY_NOT_APPROACHING_TRASH;
-        }
-      }
-      // se o robô mudar o ângulo (direita ou esquerda), verificar alinhamento
-      // com o lixo mais proximo
-      else if (action == ROBOT_ACTION_ROTATE_LEFT ||
-               action == ROBOT_ACTION_ROTATE_RIGHT) {
+      Vector2 robotForward = {1.0f, 0.0f};
 
-        Vector2 robotForward = {1.0f, 0.0f};
+      Vector2 currentTarget = currentTargetPosition;
 
-        Vector2 currentTarget = currentState.trash[nearestTrashIndex].position;
-        if (Vector2Length(currentTarget) > 0.0f)
-          currentTarget = Vector2Normalize(currentTarget);
-        float currentAlignment = Vector2DotProduct(robotForward, currentTarget);
+      if (Vector2Length(currentTarget) > 0.0f)
+        currentTarget = Vector2Normalize(currentTarget);
 
-        Vector2 nextDirection = {cosf(nextState.robot.angle * DEG2RAD),
-                                 sinf(nextState.robot.angle * DEG2RAD)};
+      float currentAlignment = Vector2DotProduct(robotForward, currentTarget);
 
-        Vector2 nextTarget = nextState.trash[nearestTrashIndex].position;
-        if (Vector2Length(nextTarget) > 0.0f)
-          nextTarget = Vector2Normalize(nextTarget);
-        float nextAlignment = Vector2DotProduct(nextDirection, nextTarget);
+      Vector2 nextTarget = nextTargetPosition;
+      if (Vector2Length(nextTarget) > 0.0f)
+        nextTarget = Vector2Normalize(nextTarget);
+      float nextAlignment = Vector2DotProduct(robotForward, nextTarget);
 
-        if (nextAlignment > currentAlignment)
-          reward += REWARD_APPROACH_TRASH;
-        else
-          reward += PENALTY_NOT_APPROACHING_TRASH;
-      }
+      if (nextAlignment > currentAlignment)
+        reward += REWARD_ALIGN_TARGET;
+      else
+        reward += PENALTY_NOT_ALIGN_TARGET;
     }
   } else if (action == ROBOT_ACTION_RECHARGE) {
     // se esta tentando carregar e está dentro da area de carregamento
@@ -333,36 +387,22 @@ float CalculateReward(const State currentState, const State nextState,
     else {
       reward += PENALTY_INVALID_ACTION;
     }
-  } else if (action == ROBOT_ACTION_RELEASE) {
-    // se está tentando soltar o lixo, está na zona de descarte
-    if (IsRobotInsideDisposal(&currentState.robot)) {
-      // e está carregando lixo
-      if (currentState.robot.carriedTrashIndex != -1)
-        reward += REWARD_DISPOSE;
-      // e está sem lixo
-      else
-        reward += PENALTY_EMPTY_DISPOSE;
-    }
-    // se está tentando soltar o lixo e não está na zona de descarte
-    else {
-      reward += PENALTY_INVALID_ACTION;
-    }
   }
 
   return reward;
 }
 
-bool AreAllTrashDisposed(const Trash trash[TRASH_COUNT]) {
+bool AreAllTrashNotDisposed(const Trash trash[TRASH_COUNT]) {
   for (int i = 0; i < TRASH_COUNT; i++) {
-    if (trash[i].state == TRASH_ACTIVE)
-      return false;
+    if (trash[i].state != TRASH_DISPOSED)
+      return true;
   }
 
-  return true;
+  return false;
 }
 
 bool IsEpisodeFinished(const Environment *env) {
-  return env->robot.energy <= 0 || AreAllTrashDisposed(env->trash);
+  return env->robot.energy <= 0 || !AreAllTrashNotDisposed(env->trash);
 }
 
 int CalculateRelativeDirection(Vector2 relativePosition) {
@@ -382,7 +422,7 @@ int CalculateRelativeDirection(Vector2 relativePosition) {
 
 int GetNearestTrashDirection(const State *state) {
   float minDistance = INFINITY;
-  int nearestDirection = RELATIVE_ON_TRASH;
+  Direction nearestDirection = DIRECTION_ON_TARGET;
 
   for (int i = 0; i < TRASH_COUNT; i++) {
     if (state->trash[i].state != TRASH_ACTIVE)
@@ -401,38 +441,36 @@ int GetNearestTrashDirection(const State *state) {
   return nearestDirection;
 }
 
-int CalculateStateIndex(const State state) {
-  int chunkPositionX = floorf(state.robot.position.x / CHUNK_WIDTH);
-  int chunkPositionY = floorf(state.robot.position.y / CHUNK_HEIGHT);
+int CalculateStateIndex(const State *state) {
+  RobotEnergy energyLevel = GetRobotLevelEnergy(&state->robot);
 
-  int energyLevel = floorf(state.robot.energy / (100 / MAX_ENERGY_LEVEL));
   if (energyLevel >= MAX_ENERGY_LEVEL)
-    energyLevel -= 1;
+    energyLevel = MAX_ENERGY_LEVEL - 1;
 
-  int direction = floorf(state.robot.angle / (360 / MAX_ROBOT_DIRECTIONS));
+  int direction = floorf(state->robot.angle / (360.0f / MAX_ROBOT_DIRECTIONS));
+
   if (direction >= MAX_ROBOT_DIRECTIONS)
     direction = 0;
 
-  int trashRelativeDirection = GetNearestTrashDirection(&state);
+  int trashRelativeDirection = GetNearestTrashDirection(state);
+
   int disposalRelativeDirection =
-      CalculateRelativeDirection(state.disposalRelativePosition);
+      CalculateRelativeDirection(state->disposalRelativePosition);
+
   int rechargeRelativeDirection =
-      CalculateRelativeDirection(state.rechargeRelativePosition);
+      CalculateRelativeDirection(state->rechargeRelativePosition);
 
-  int carrying = (state.robot.carriedTrashIndex != -1) ? 1 : 0;
+  int carrying = (state->robot.carriedTrashIndex != -1) ? 1 : 0;
 
-  int stateIndex = chunkPositionX;
+  int stateIndex = direction;
 
-  stateIndex = stateIndex * SCREEN_HEIGHT_CHUNKS + chunkPositionY;
-  stateIndex = stateIndex * MAX_ROBOT_DIRECTIONS + direction;
   stateIndex = stateIndex * MAX_ENERGY_LEVEL + energyLevel;
   stateIndex = stateIndex * MAX_CARRYING_STATES + carrying;
   stateIndex =
-      stateIndex * MAX_ROBOT_RELATIVE_TRASH_DIRECTION + trashRelativeDirection;
-  stateIndex = stateIndex * MAX_ROBOT_RELATIVE_DISPOSAL_DIRECTION +
+      stateIndex * MAX_ROBOT_RELATIVE_TRASH_DIRECTIONS + trashRelativeDirection;
+  stateIndex = stateIndex * MAX_ROBOT_RELATIVE_DISPOSAL_DIRECTIONS +
                disposalRelativeDirection;
-
-  stateIndex = stateIndex * MAX_ROBOT_RELATIVE_RECHARGE_DIRECTION +
+  stateIndex = stateIndex * MAX_ROBOT_RELATIVE_RECHARGE_DIRECTIONS +
                rechargeRelativeDirection;
 
   return stateIndex;

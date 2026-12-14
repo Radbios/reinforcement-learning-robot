@@ -3,6 +3,7 @@
 #include "../includes/trash.h"
 
 #include "raymath.h"
+#include <stdio.h>
 
 Robot InitRobot(void) {
   Robot robot = {.position = STARTING_POINT,
@@ -18,6 +19,17 @@ Robot InitRobot(void) {
                  .action = ROBOT_ACTION_IDLE};
 
   return robot;
+}
+
+RobotEnergy GetRobotLevelEnergy(const Robot *robot) {
+  float chunk = 100.0f / ROBOT_ENERGY_COUNT;
+
+  for (int i = 0; i < ROBOT_ENERGY_COUNT; i++) {
+    if (robot->energy <= chunk * (i + 1)) {
+      return  i;
+    }
+  }
+  return ROBOT_ENERGY_HIGHT;
 }
 
 void UpdateRobot(Robot *robot, float deltaTime) {

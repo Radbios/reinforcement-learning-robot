@@ -13,9 +13,9 @@ typedef struct Agent Agent;
 #define DISPOSAL_WIDTH 80.0f
 #define DISPOSAL_HEIGHT 80.0f
 
-#define RECHARGE_X 680.0f
+#define RECHARGE_X 700.0f
 #define RECHARGE_Y 350.0f
-#define RECHARGE_WIDTH 100.0f
+#define RECHARGE_WIDTH 80.0f
 #define RECHARGE_HEIGHT 80.0f
 
 void DrawRechargeArea(void);

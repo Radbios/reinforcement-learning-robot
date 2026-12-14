@@ -4,9 +4,12 @@
 #include "../includes/trash.h"
 
 #include "raylib.h"
+#include <stdio.h>
+#include <time.h>
 
 int main(void) {
   InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, "Robot");
+  SetRandomSeed(time(NULL));
   SetTargetFPS(60);
 
   static Agent agent;
@@ -30,6 +33,10 @@ int main(void) {
     DrawRobotBattery(&env.robot);
     DrawReinforcementMode(&agent);
     EndDrawing();
+  }
+
+  if (!ExportTrain(&agent, "train.agent")) {
+    printf("[ERROR] Train Export\n");
   }
 
   CloseWindow();

@@ -5,11 +5,11 @@
 
 #define STARTING_POINT {200, 200}
 
-#define MOVEMENT_ENERGY_COST 1.0f
+#define MOVEMENT_ENERGY_COST 10.0f
 #define IDLE_ENERGY_COST 0.2f
-#define GRAB_ENERGY_COST 2.0f
-#define RELEASE_ENERGY_COST 3.0f
-#define RECHARGE_RATE 20.0f
+#define GRAB_ENERGY_COST 0.2f
+#define RELEASE_ENERGY_COST 0.03f
+#define RECHARGE_RATE 2.0f
 #define ROTATION_SPEED 180.0f
 
 typedef enum {
@@ -23,6 +23,14 @@ typedef enum {
   ROBOT_ACTION_RECHARGE,
   ROBOT_ACTION_COUNT
 } RobotAction;
+
+typedef enum {
+  ROBOT_ENERGY_VERY_LOW,
+  ROBOT_ENERGY_LOW,
+  ROBOT_ENERGY_MEDIUM,
+  ROBOT_ENERGY_HIGHT,
+  ROBOT_ENERGY_COUNT,
+} RobotEnergy;
 
 typedef struct {
   Vector2 position;
@@ -48,5 +56,6 @@ void DrawRobot(const Robot *robot);
 void HandleRobotInput(Robot *robot);
 void KeepRobotInsideScreen(Robot *robot, int screenWidth, int screenHeight);
 void UpdateRobotEnergy(Robot *robot, float deltaTime);
+RobotEnergy GetRobotLevelEnergy(const Robot *robot);
 
 #endif

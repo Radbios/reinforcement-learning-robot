@@ -4,14 +4,14 @@
 #include "raymath.h"
 
 void InitTrash(Trash trash[TRASH_COUNT]) {
-  Vector2 positions[TRASH_COUNT] = {{150.0f, 100.0f},
-                                    {350.0f, 200.0f},
-                                    {600.0f, 100.0f},
-                                    {200.0f, 350.0f},
-                                    {550.0f, 350.0f}};
-
   for (int i = 0; i < TRASH_COUNT; i++) {
-    trash[i] = (Trash){.position = positions[i], .state = TRASH_ACTIVE};
+    trash[i] =
+        (Trash){.position =
+                    {
+                        .x = (float)GetRandomValue(20, SCREEN_WIDTH - 20),
+                        .y = (float)GetRandomValue(20, SCREEN_HEIGHT - 150),
+                    },
+                .state = TRASH_ACTIVE};
   }
 }
 
@@ -27,8 +27,8 @@ void DrawTrash(const Trash trash[TRASH_COUNT]) {
 
     DrawOneTrash(trash[i].position, trash[i].active);
   }
-}  
-                          
+}
+
 int IsRobotInsideTrash(const Robot *robot, const Trash trash[TRASH_COUNT]) {
   float robotRadius = fminf(robot->size.x, robot->size.y) / 2.0f;
   for (int i = 0; i < TRASH_COUNT; i++) {
